@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .retro-btn {
+    @apply border-4 border-white text-white font-mono font-bold uppercase px-6 py-3 shadow-[4px_4px_0px_rgba(0,0,0,1)] transition-transform active:translate-x-1 active:translate-y-1 active:shadow-[2px_2px_0px_rgba(0,0,0,1)];
+  }
+  .retro-card {
+    @apply border-4 border-white bg-black p-6 shadow-[8px_8px_0px_rgba(255,255,255,0.2)];
+  }
+}
+
+body {
+  @apply bg-zinc-900 text-white font-mono;
+}

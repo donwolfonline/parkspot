@@ -1,0 +1,205 @@
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background-color: #121212;
+    color: #e0e0e0;
+}
+
+.app-header {
+    background: rgba(18, 18, 18, 0.8);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: absolute;
+    top: 0;
+    width: 100%;
+    box-sizing: border-box;
+    z-index: 1000;
+}
+
+.app-header h1 {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.5rem;
+    background: linear-gradient(90deg, #00f2fe, #4facfe);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.user-info {
+    font-weight: 600;
+    font-size: 1.1rem;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 8px 15px;
+    border-radius: 20px;
+}
+
+#map {
+    flex-grow: 1;
+    width: 100%;
+    margin-top: 60px; /* offset for header */
+}
+
+/* Glassmorphism Controls */
+.controls {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 20, 30, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 15px 25px;
+    display: flex;
+    justify-content: center;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+}
+
+.leave-btn {
+    background: linear-gradient(135deg, #ff416c, #ff4b2b);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    font-size: 1.1rem;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(255, 65, 108, 0.4);
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.leave-btn:hover {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 8px 25px rgba(255, 65, 108, 0.6);
+}
+
+.leave-btn:active {
+    transform: translateY(1px);
+}
+
+/* Gamification Coin Animation */
+.coin-animation {
+    position: fixed;
+    transform: translate(-50%, -50%);
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 900;
+    font-size: 1.8rem;
+    color: #ffd700;
+    text-shadow: 2px 2px 0px #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+    pointer-events: none;
+    z-index: 10000;
+    animation: floatUpDynamic 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes floatUpDynamic {
+    0% {
+        opacity: 1;
+        margin-top: 0;
+        scale: 0.5;
+    }
+    40% {
+        margin-top: -60px;
+        scale: 1.2;
+    }
+    100% {
+        opacity: 0;
+        margin-top: -150px;
+        scale: 1;
+    }
+}
+
+.coin-loss-animation {
+    position: fixed;
+    transform: translate(-50%, -50%);
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 900;
+    font-size: 1.8rem;
+    color: #ff4b2b;
+    text-shadow: 2px 2px 0px #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+    pointer-events: none;
+    z-index: 10000;
+    animation: floatDownDynamic 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes floatDownDynamic {
+    0% {
+        opacity: 1;
+        margin-top: 0;
+        scale: 0.5;
+    }
+    40% {
+        margin-top: 40px;
+        scale: 1.2;
+    }
+    100% {
+        opacity: 0;
+        margin-top: 100px;
+        scale: 1;
+    }
+}
+/* Custom Marker Styling */
+.custom-div-icon {
+    background: transparent;
+    border: none;
+}
+
+/* Retro AI Gamification Styles */
+.retro-btn {
+    background-color: #d82800; /* NES Red */
+    color: white;
+    border: 4px solid #fff;
+    padding: 10px 20px;
+    font-family: 'Courier New', Courier, monospace;
+    font-weight: 900;
+    font-size: 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-left: 15px;
+    box-shadow: 4px 4px 0px rgba(0,0,0,0.5);
+    transition: transform 0.1s;
+}
+
+.retro-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+}
+
+.retro-dialog {
+    position: fixed;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    max-width: 600px;
+    background-color: #000;
+    border: 4px solid #fff;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 8px 8px 0px rgba(0,0,0,0.5);
+    z-index: 2000;
+}
+
+.retro-dialog.hidden {
+    display: none;
+}
+
+.retro-text {
+    font-family: 'Courier New', Courier, monospace;
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    line-height: 1.5;
+}

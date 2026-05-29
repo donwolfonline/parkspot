@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkSpot - Level Up Your Parking</title>
+    
+    <!-- Google Fonts for 8-bit typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['"Press Start 2P"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom CSS for 8-bit aesthetic -->
+    <style>
+        .btn-8bit {
+            position: relative;
+            display: inline-block;
+            font-family: 'Press Start 2P', monospace;
+            text-transform: uppercase;
+            padding: 1.25rem 2rem;
+            color: white;
+            background-color: #e52521; /* Mario Red */
+            border: 4px solid #000;
+            box-shadow: inset -4px -4px 0px 0px rgba(0,0,0,0.5);
+            transition: all 0.1s;
+            cursor: pointer;
+            text-align: center;
+            line-height: 1.5;
+        }
+        .btn-8bit:active {
+            box-shadow: inset 4px 4px 0px 0px rgba(0,0,0,0.5);
+            transform: translate(2px, 2px);
+        }
+        .btn-8bit-secondary {
+            background-color: #43b047; /* Luigi Green */
+        }
+        .pixel-corners {
+            clip-path: polygon(
+                0 4px, 4px 4px, 4px 0, 
+                calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 
+                100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 
+                4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)
+            );
+        }
+        .leaflet-container { 
+            background: #1a1a1a; 
+            font-family: monospace; 
+        }
+    </style>
+
+    <!-- React & ReactDOM Standalone -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <!-- Babel Standalone -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-900 text-white font-sans antialiased min-h-screen">
+    
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function AuthModal({ mode, onClose, onLoginSuccess }) {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [error, setError] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            const isLogin = mode === 'login';
+            const title = isLogin ? 'LOGIN' : 'REGISTER';
+            const endpoint = isLogin ? '/api/login' : '/api/register';
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setLoading(true);
+
+                try {
+                    const response = await fetch(`http://localhost:5001${endpoint}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ username, password })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (!response.ok) {
+                        throw new Error(data.error || 'Something went wrong');
+                    }
+                    
+                    if (isLogin) {
+                        onLoginSuccess({ username: data.username, tokens: data.tokens });
+                    } else {
+                        alert('Player Created! You can now press start (login).');
+                        onClose();
+                    }
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+                    <div className="bg-black border-4 border-white p-8 max-w-md w-full pixel-corners font-mono relative">
+                        <button 
+                            onClick={onClose}
+                            className="absolute top-4 right-4 text-white hover:text-red-500 text-xl leading-none"
+                        >
+                            X
+                        </button>
+                        
+                        <h2 className="text-2xl text-yellow-400 mb-8 text-center drop-shadow-[2px_2px_0_rgba(255,255,255,0.3)]">
+                            {title}
+                        </h2>
+                        
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                            <div>
+                                <label className="block text-white mb-2 text-sm">Player Name:</label>
+                                <input 
+                                    type="text" 
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    className="w-full bg-slate-900 border-4 border-slate-600 text-white p-3 font-mono focus:border-yellow-400 focus:outline-none"
+                                    required
+                                />
+                            </div>
+                            
+                            <div>
+                                <label className="block text-white mb-2 text-sm">Secret Code:</label>
+                                <input 
+                                    type="password" 
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="w-full bg-slate-900 border-4 border-slate-600 text-white p-3 font-mono focus:border-yellow-400 focus:outline-none"
+                                    required
+                                />
+                            </div>
+
+                            {error && (
+                                <div className="text-red-500 text-sm text-center">
+                                    {error}
+                                </div>
+                            )}
+                            
+                            <button 
+                                type="submit" 
+                                disabled={loading}
+                                className="btn-8bit w-full mt-4 text-sm"
+                            >
+                                {loading ? 'LOADING...' : 'SUBMIT'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        function LandingPage({ onLoginSuccess }) {
+            const [authMode, setAuthMode] = useState('none'); // 'none', 'login', 'register'
+
+            return (
+                <div className="min-h-screen flex flex-col relative overflow-hidden bg-slate-900">
+                    {/* Background pixel dot pattern */}
+                    <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjQiPjxyZWN0IHdpZHRoPSI0IiBoZWlnaHQ9IjQiIGZpbGw9IiMwZjE3MmEiPjwvcmVjdD48cmVjdCB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMWUyOTNiIj48L3JlY3Q+PC9zdmc+')] opacity-60 z-0"></div>
+                    
+                    {/* Header */}
+                    <header className="relative z-10 p-6 flex justify-between items-center border-b-4 border-slate-800 bg-slate-900">
+                        <div className="flex items-center gap-3">
+                            <span className="text-3xl drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">🍄</span>
+                            <h1 className="text-xl md:text-2xl font-mono text-yellow-400 drop-shadow-[3px_3px_0_rgba(0,0,0,1)]">PARKSPOT</h1>
+                        </div>
+                        <nav>
+                            <span className="text-yellow-400 font-mono text-sm md:text-base uppercase drop-shadow-[2px_2px_0_rgba(0,0,0,1)] hidden sm:block">
+                                Score: 000000
+                            </span>
+                        </nav>
+                    </header>
+
+                    {/* Hero Section */}
+                    <main className="flex-grow flex flex-col items-center justify-center p-6 relative z-10 text-center">
+                        <div className="max-w-4xl mx-auto space-y-12">
+                            {/* Floating Coin */}
+                            <div className="animate-bounce text-6xl md:text-7xl inline-block drop-shadow-[0_0_20px_rgba(250,204,21,0.6)]">
+                                🪙
+                            </div>
+
+                            <div className="space-y-8">
+                                <h2 className="text-4xl md:text-6xl font-mono leading-[1.3] text-white drop-shadow-[4px_4px_0_rgba(0,0,0,1)]">
+                                    LEVEL UP YOUR <br/>
+                                    <span className="text-yellow-400 block mt-2">PARKING</span>
+                                </h2>
+                                
+                                <p className="text-lg md:text-2xl text-slate-300 max-w-2xl mx-auto font-medium drop-shadow-[2px_2px_0_rgba(0,0,0,1)] tracking-wide">
+                                    Swap spots. Earn coins. Defeat the final boss: City Traffic.
+                                </p>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 mt-12">
+                                <button 
+                                    onClick={() => setAuthMode('login')}
+                                    className="btn-8bit pixel-corners w-full sm:w-auto text-sm md:text-base group"
+                                >
+                                    <div className="flex flex-col gap-1">
+                                        <span>Press Start</span>
+                                        <span className="text-[0.65rem] opacity-80 group-hover:opacity-100 transition-opacity">(Login)</span>
+                                    </div>
+                                </button>
+                                
+                                <button 
+                                    onClick={() => setAuthMode('register')}
+                                    className="btn-8bit btn-8bit-secondary pixel-corners w-full sm:w-auto text-sm md:text-base group"
+                                >
+                                    <div className="flex flex-col gap-1">
+                                        <span>Create Player</span>
+                                        <span className="text-[0.65rem] opacity-80 group-hover:opacity-100 transition-opacity">(Sign Up)</span>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Ground Footer */}
+                    <div className="relative z-10 h-16 w-full flex items-end">
+                        <div className="w-full h-8 bg-amber-800 border-t-4 border-black relative">
+                            {/* Pixel pattern for ground */}
+                            <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4IiBoZWlnaHQ9IjgiPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIGZpbGw9IiM5MjQwMGUiPjwvcmVjdD48cmVjdCB3aWR0aD0iNCIgaGVpZ2h0PSI0IiBmaWxsPSIjYjQ1MzA5Ij48L3JlY3Q+PC9zdmc+')] opacity-90"></div>
+                        </div>
+                    </div>
+
+                    {authMode !== 'none' && (
+                        <AuthModal 
+                            mode={authMode} 
+                            onClose={() => setAuthMode('none')} 
+                            onLoginSuccess={onLoginSuccess}
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        function MapDashboard({ currentUser }) {
+            const mapRef = useRef(null);
+            const mapInstanceRef = useRef(null);
+            const socketRef = useRef(null);
+            const [tokens, setTokens] = useState(currentUser.tokens);
+            const [coinAnimations, setCoinAnimations] = useState([]);
+            const [aiMessage, setAiMessage] = useState("");
+            const markersRef = useRef({});
+
+            useEffect(() => {
+                if (!mapInstanceRef.current) {
+                    // Initialize Leaflet map
+                    mapInstanceRef.current = L.map(mapRef.current, { zoomControl: false }).setView([51.505, -0.09], 13);
+                    L.control.zoom({ position: 'bottomright' }).addTo(mapInstanceRef.current);
+                    
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                        attribution: '&copy; CARTO',
+                        subdomains: 'abcd',
+                        maxZoom: 20
+                    }).addTo(mapInstanceRef.current);
+
+                    // Force Leaflet to recalculate the full-screen dimensions properly
+                    setTimeout(() => { mapInstanceRef.current.invalidateSize(); }, 200);
+
+                    // Initialize Socket.IO
+                    socketRef.current = io('http://localhost:5001');
+                    socketRef.current.on('connect', () => {
+                        console.log('Connected to server');
+                    });
+
+                    socketRef.current.on('new_spot_available', (spot) => {
+                        if (spot.coords && mapInstanceRef.current) {
+                            const color = spot.driver_color || '#FFFFFF';
+                            const name = spot.driver_name || 'Unknown';
+
+                            const carHtml = `
+                                <div style="position:relative; width:20px; height:38px;">
+                                    <!-- Driver name label -->
+                                    <span style="
+                                        position:absolute; top:-18px; left:50%; transform:translateX(-50%);
+                                        color:white; font-size:8px; white-space:nowrap;
+                                        font-family:'Press Start 2P',monospace;
+                                        background:rgba(0,0,0,0.75); padding:1px 3px;
+                                        border:1px solid ${color}; border-radius:2px;
+                                        text-shadow:1px 1px 0 #000;
+                                    ">${name}</span>
+                                    <!-- Car body -->
+                                    <div style="
+                                        background-color:${color};
+                                        width:20px; height:32px;
+                                        border:2px solid #000;
+                                        border-radius:3px;
+                                        box-shadow:2px 2px 0 #000;
+                                        position:relative; overflow:hidden;
+                                    ">
+                                        <!-- Windshield (top) -->
+                                        <div style="position:absolute;top:4px;left:3px;width:14px;height:7px;background:rgba(180,230,255,0.85);border:1px solid rgba(0,0,0,0.4);border-radius:1px;"></div>
+                                        <!-- Rear window -->
+                                        <div style="position:absolute;bottom:4px;left:3px;width:14px;height:5px;background:rgba(180,230,255,0.6);border:1px solid rgba(0,0,0,0.4);border-radius:1px;"></div>
+                                        <!-- Left wheel -->
+                                        <div style="position:absolute;top:6px;left:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                        <div style="position:absolute;bottom:6px;left:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                        <!-- Right wheel -->
+                                        <div style="position:absolute;top:6px;right:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                        <div style="position:absolute;bottom:6px;right:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                    </div>
+                                </div>`;
+
+                            const icon = L.divIcon({
+                                className: '',
+                                html: carHtml,
+                                iconSize: [20, 38],
+                                iconAnchor: [10, 38],
+                            });
+
+                            const marker = L.marker([spot.coords.lat, spot.coords.lng], { icon })
+                                .addTo(mapInstanceRef.current);
+                            marker.bindPopup(`
+                                <div style="font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.8;text-align:center;min-width:120px;">
+                                    <div style="color:${color};font-size:12px;margin-bottom:4px;">${name}</div>
+                                    <div>is leaving!</div>
+                                    <div style="margin-top:4px;color:#FFD700;">Claim for 10 🪙</div>
+                                </div>
+                            `);
+                            markersRef.current[spot.id] = marker;
+                        }
+                    });
+
+                    socketRef.current.on('spot_claimed', (data) => {
+                        if (markersRef.current[data.spot_id] && mapInstanceRef.current) {
+                            mapInstanceRef.current.removeLayer(markersRef.current[data.spot_id]);
+                            delete markersRef.current[data.spot_id];
+                        }
+                    });
+                }
+
+                return () => {
+                    // Cleanup if component unmounts
+                    if (mapInstanceRef.current) {
+                        mapInstanceRef.current.remove();
+                        mapInstanceRef.current = null;
+                    }
+                    if (socketRef.current) {
+                        socketRef.current.disconnect();
+                    }
+                };
+            }, []);
+
+            const handleAskAI = async () => {
+                try {
+                    const response = await fetch('http://localhost:5001/api/ai-routing');
+                    const data = await response.json();
+                    setAiMessage(data.message);
+                } catch (e) {
+                    setAiMessage("The AI is currently taking a break in another castle! 🍄");
+                }
+            };
+
+            const handleLeaveSpot = () => {
+                if (socketRef.current && mapInstanceRef.current) {
+                    const center = mapInstanceRef.current.getCenter();
+                    const lat = center.lat + (Math.random() - 0.5) * 0.01;
+                    const lng = center.lng + (Math.random() - 0.5) * 0.01;
+                    
+                    socketRef.current.emit('leave_spot', { coords: { lat, lng } });
+                    
+                    setTokens(prev => prev + 10);
+                    
+                    const animId = Date.now();
+                    setCoinAnimations(prev => [...prev, animId]);
+                    setTimeout(() => {
+                        setCoinAnimations(prev => prev.filter(id => id !== animId));
+                    }, 1000);
+                }
+            };
+
+            return (
+                <div className="relative w-full h-screen overflow-hidden bg-black font-mono text-white">
+                    {/* Full-screen Map Background */}
+                    <div 
+                        id="map-container" 
+                        ref={mapRef} 
+                        className="absolute inset-0 z-0"
+                    ></div>
+
+                    {/* HUD Overlay */}
+                    <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4">
+                        {/* Top HUD (Tokens & Player Name) */}
+                        <div className="flex justify-between items-start">
+                            <div className="flex items-center gap-3 pointer-events-auto bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
+                                <span className="text-2xl drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">🍄</span>
+                                <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">{currentUser.username}</span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2 pointer-events-auto bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
+                                <span className="text-2xl animate-bounce inline-block drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]">🪙</span>
+                                <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">x{tokens}</span>
+                            </div>
+                        </div>
+
+                        {/* Bottom HUD (Action Buttons) */}
+                        <div className="w-full flex justify-center pb-8 relative">
+                            {coinAnimations.map(id => (
+                                <div key={id} className="absolute text-yellow-400 font-mono text-2xl font-bold animate-[ping_1s_ease-out_1] pointer-events-none drop-shadow-lg" style={{ bottom: '80px' }}>
+                                    +10 🪙
+                                </div>
+                            ))}
+                            <div className="flex gap-4">
+                                <button 
+                                    onClick={handleAskAI}
+                                    className="btn-8bit btn-8bit-secondary text-xs py-3 px-6 border-2 pixel-corners pointer-events-auto shadow-xl"
+                                >
+                                    Ask AI Guide 🍄
+                                </button>
+                                <button 
+                                    onClick={handleLeaveSpot}
+                                    className="btn-8bit text-xs py-3 px-6 border-2 pixel-corners pointer-events-auto shadow-xl"
+                                >
+                                    I'm Leaving
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* AI Text Box */}
+                        {aiMessage && (
+                            <div className="absolute bottom-32 left-1/2 -translate-x-1/2 w-full max-w-xl bg-black border-4 border-white p-6 pixel-corners z-50 pointer-events-auto shadow-[8px_8px_0_0_#000000]">
+                                <button 
+                                    onClick={() => setAiMessage("")}
+                                    className="absolute top-2 right-4 text-white hover:text-red-500 text-xl leading-none"
+                                >
+                                    X
+                                </button>
+                                <p className="text-sm md:text-base text-white leading-[1.8] drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">{aiMessage}</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function App() {
+            const [currentUser, setCurrentUser] = useState(null);
+
+            return currentUser ? (
+                <MapDashboard currentUser={currentUser} />
+            ) : (
+                <LandingPage onLoginSuccess={setCurrentUser} />
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
