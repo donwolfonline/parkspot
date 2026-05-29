@@ -87,6 +87,7 @@
             const [password, setPassword] = useState('');
             const [error, setError] = useState('');
             const [loading, setLoading] = useState(false);
+            const [successMessage, setSuccessMessage] = useState('');
 
             const isLogin = mode === 'login';
             const title = isLogin ? 'LOGIN' : 'REGISTER';
@@ -115,8 +116,11 @@
                     if (isLogin) {
                         onLoginSuccess({ username: data.username, tokens: data.tokens });
                     } else {
-                        alert('Player Created! You can now press start (login).');
-                        onClose();
+                        setSuccessMessage('Player Created! You can now login.');
+                        setTimeout(() => {
+                            setSuccessMessage('');
+                            onClose();
+                        }, 3000);
                     }
                 } catch (err) {
                     setError(err.message);
@@ -127,10 +131,21 @@
 
             return (
                 <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-                    <div className="bg-black border-4 border-white p-8 max-w-md w-full pixel-corners font-mono relative">
+                    <div className="bg-black border-4 border-white p-8 max-w-md w-full pixel-corners font-mono relative overflow-hidden">
+                        {successMessage && (
+                            <div className="absolute inset-0 bg-black/95 flex flex-col items-center justify-center z-30 p-8 text-center">
+                                <div className="animate-[bounce_1s_infinite]">
+                                    <span className="text-6xl mb-6 block drop-shadow-[0_0_15px_rgba(74,222,128,0.6)]">🎮</span>
+                                </div>
+                                <h3 className="text-2xl text-green-400 mb-4 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">SUCCESS!</h3>
+                                <p className="text-white text-sm leading-relaxed drop-shadow-[1px_1px_0_rgba(0,0,0,1)]">
+                                    {successMessage}
+                                </p>
+                            </div>
+                        )}
                         <button 
                             onClick={onClose}
-                            className="absolute top-4 right-4 text-white hover:text-red-500 text-xl leading-none"
+                            className="absolute top-4 right-4 text-white hover:text-red-500 text-xl leading-none z-10"
                         >
                             X
                         </button>
@@ -265,14 +280,249 @@
             );
         }
 
-        function MapDashboard({ currentUser }) {
+        const ORDINALS = ['1ST','2ND','3RD','4TH','5TH'];
+
+        const SHOP_ITEMS = [
+            { name: 'Neon Green',    color: '#39FF14', price: 50  },
+            { name: 'Hot Pink',      color: '#FF69B4', price: 50  },
+            { name: 'Legendary Gold',color: '#FFD700', price: 100 },
+            { name: 'Super Star ⭐',  color: 'super_star', price: 100 },
+        ];
+
+        function ShopModal({ username, tokens, currentColor, onClose, onPurchase }) {
+            const [feedback, setFeedback] = useState('');
+            const [buying, setBuying] = useState(null);
+
+            const handleBuy = async (item) => {
+                setBuying(item.color);
+                setFeedback('');
+                try {
+                    const res = await fetch('http://localhost:5001/api/shop/buy', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, color: item.color, price: item.price })
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        new Audio('https://assets.mixkit.co/active_storage/sfx/2004/2004-preview.mp3').play().catch(() => {});
+                        onPurchase(data.new_tokens, data.new_color);
+                        setFeedback(`✅ ${item.name} unlocked!`);
+                        setTimeout(() => onClose(), 1500); // Close after a brief moment
+                    } else {
+                        alert("Not enough coins!");
+                        setFeedback(`❌ ${data.message}`);
+                    }
+                } catch (e) {
+                    setFeedback('❌ Shop is offline!');
+                } finally {
+                    setBuying(null);
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+                    <div className="bg-black border-4 border-green-400 p-6 max-w-lg w-full pixel-corners font-mono relative shadow-[8px_8px_0_0_rgba(0,0,0,1)] max-h-[90vh] overflow-y-auto">
+                        <button onClick={onClose} className="absolute top-3 right-4 text-white hover:text-red-500 text-xl leading-none">X</button>
+
+                        <h2 className="text-green-400 text-lg text-center mb-1 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">TOAD'S PAINT SHOP 🍄</h2>
+                        <p className="text-yellow-400 text-xs text-center mb-4">Balance: {tokens} 🪙</p>
+                        <div className="border-b-4 border-green-400 mb-5"></div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            {SHOP_ITEMS.map(item => {
+                                const isOwned = currentColor === item.color;
+                                return (
+                                    <div key={item.color} className={`border-2 p-3 pixel-corners flex flex-col items-center gap-2 ${isOwned ? 'border-green-400' : 'border-slate-600'}`}>
+                                        {/* Car preview */}
+                                        <div style={{ backgroundColor: item.color, width: '24px', height: '38px', border: '2px solid #000', borderRadius: '3px', boxShadow: '2px 2px 0 #000', position: 'relative' }}>
+                                            <div style={{ position:'absolute', top:'4px', left:'3px', width:'18px', height:'8px', background:'rgba(180,230,255,0.85)', borderRadius:'1px' }}></div>
+                                            <div style={{ position:'absolute', bottom:'4px', left:'3px', width:'18px', height:'6px', background:'rgba(180,230,255,0.6)', borderRadius:'1px' }}></div>
+                                        </div>
+                                        <span className="text-white text-[0.55rem] text-center">{item.name}</span>
+                                        {isOwned ? (
+                                            <span className="text-green-400 text-[0.55rem]">EQUIPPED ✓</span>
+                                        ) : (
+                                            <button
+                                                onClick={() => handleBuy(item)}
+                                                disabled={buying === item.color || tokens < item.price}
+                                                className={`btn-8bit text-[0.5rem] py-1 px-2 border-2 pixel-corners ${
+                                                    tokens < item.price ? 'opacity-40 cursor-not-allowed' : ''
+                                                }`}
+                                            >
+                                                {buying === item.color ? '...' : `${item.price} 🪙`}
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {feedback && (
+                            <p className="text-center text-xs mt-4 text-yellow-300">{feedback}</p>
+                        )}
+                        <div className="border-t-4 border-green-400 mt-5 pt-3 text-center">
+                            <span className="text-slate-500 text-[0.6rem]">SPEND COINS, GET STYLE</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function LeaderboardModal({ data, onClose }) {
+            return (
+                <div className="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+                    <div className="bg-black border-4 border-yellow-400 p-8 max-w-md w-full pixel-corners font-mono relative shadow-[8px_8px_0_0_rgba(0,0,0,1)]">
+                        <button
+                            onClick={onClose}
+                            className="absolute top-3 right-4 text-white hover:text-red-500 text-xl leading-none"
+                        >X</button>
+
+                        <h2 className="text-yellow-400 text-xl text-center mb-2 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">🏆 HIGH SCORES 🏆</h2>
+                        <div className="border-b-4 border-yellow-400 mb-6"></div>
+
+                        {data.length === 0 ? (
+                            <p className="text-slate-400 text-center text-xs">No players yet...</p>
+                        ) : (
+                            <ol className="space-y-4">
+                                {data.map((player, i) => (
+                                    <li key={player.username} className="flex items-center justify-between gap-4">
+                                        <span className={`text-xs ${i === 0 ? 'text-yellow-400' : i === 1 ? 'text-slate-300' : i === 2 ? 'text-amber-600' : 'text-slate-400'}`}>
+                                            {ORDINALS[i]}
+                                        </span>
+                                        <span className="text-white text-xs flex-1 truncate">{player.username}</span>
+                                        <span className="text-yellow-400 text-xs">{player.tokens} 🪙</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        )}
+
+                        <div className="border-t-4 border-yellow-400 mt-6 pt-4 text-center">
+                            <span className="text-slate-500 text-[0.6rem]">INSERT COIN TO CONTINUE</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function QuestModal({ spotsLeft, questClaimed, username, onClose, onClaim }) {
+            const [claiming, setClaiming] = React.useState(false);
+            const [rewardMessage, setRewardMessage] = React.useState("");
+
+            const handleClaim = async () => {
+                setClaiming(true);
+                try {
+                    const response = await fetch('http://localhost:5001/api/quest/claim', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        onClaim(data.new_tokens);
+                        setRewardMessage("You found 50 🪙 in the Mystery Box!");
+                        setTimeout(() => {
+                            setRewardMessage("");
+                            onClose();
+                        }, 3000);
+                    } else {
+                        setRewardMessage(data.message);
+                        setTimeout(() => setRewardMessage(""), 3000);
+                    }
+                } catch (e) {
+                    setRewardMessage("Error claiming quest!");
+                    setTimeout(() => setRewardMessage(""), 3000);
+                }
+                setClaiming(false);
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+                    <div className="bg-black border-4 border-white p-6 max-w-sm w-full pixel-corners relative overflow-hidden">
+                        {rewardMessage && (
+                            <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center z-20 p-4 text-center animate-[bounce_0.5s_infinite]">
+                                <span className="text-5xl mb-4 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)]">🎁</span>
+                                <p className="text-yellow-400 font-bold drop-shadow-[2px_2px_0_rgba(0,0,0,1)] text-lg leading-loose">{rewardMessage}</p>
+                            </div>
+                        )}
+                        <div className="flex justify-between items-center mb-6 border-b-2 border-white pb-2 relative z-10">
+                            <h2 className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">DAILY QUESTS 🍄</h2>
+                            <button onClick={onClose} className="text-white hover:text-red-500 text-xl">✖</button>
+                        </div>
+                        
+                        <div className="bg-slate-900 border-2 border-slate-700 p-4 mb-4">
+                            <h3 className="text-sm text-green-400 mb-2">Good Citizen</h3>
+                            <p className="text-xs text-slate-300 mb-4 leading-relaxed">Leave 3 spots for other drivers to claim.</p>
+                            
+                            <div className="w-full bg-black border-2 border-slate-600 h-4 relative overflow-hidden mb-1">
+                                <div 
+                                    className="bg-blue-500 h-full transition-all duration-500 ease-out" 
+                                    style={{ width: `${Math.min(100, (spotsLeft / 3) * 100)}%` }}
+                                ></div>
+                            </div>
+                            <div className="text-right text-[0.6rem] text-slate-400">{Math.min(3, spotsLeft)} / 3</div>
+                        </div>
+
+                        <div className="flex justify-center mt-6">
+                            {questClaimed ? (
+                                <div className="text-green-500 text-sm drop-shadow-[1px_1px_0_rgba(0,0,0,1)] animate-pulse">✅ Come back tomorrow!</div>
+                            ) : spotsLeft < 3 ? (
+                                <button disabled className="btn-8bit text-xs py-3 px-4 border-2 pixel-corners bg-slate-600 border-slate-800 text-slate-400 cursor-not-allowed">
+                                    In Progress...
+                                </button>
+                            ) : (
+                                <button 
+                                    onClick={handleClaim} 
+                                    disabled={claiming}
+                                    className="btn-8bit text-xs py-3 px-4 border-2 pixel-corners bg-yellow-500 border-yellow-700 text-black shadow-[3px_3px_0_0_rgba(0,0,0,1)] animate-[pulse_1.5s_ease-in-out_infinite] hover:bg-yellow-400"
+                                >
+                                    {claiming ? 'CLAIMING...' : '🎁 OPEN MYSTERY BOX'}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function MapDashboard({ currentUser, onLogout }) {
             const mapRef = useRef(null);
             const mapInstanceRef = useRef(null);
             const socketRef = useRef(null);
             const [tokens, setTokens] = useState(currentUser.tokens);
+            const [xp, setXp] = useState(currentUser.xp || 0);
+            const [level, setLevel] = useState(currentUser.level || 1);
+            const [spotsLeftToday, setSpotsLeftToday] = useState(currentUser.spots_left_today || 0);
+            const [questClaimed, setQuestClaimed] = useState(currentUser.quest_claimed === 1 || currentUser.quest_claimed === true || false);
+            const [superStars, setSuperStars] = useState(currentUser.super_stars || 0);
+            const superStarsRef = useRef(superStars);
+            useEffect(() => {
+                superStarsRef.current = superStars;
+            }, [superStars]);
+            const [showLevelUpAnimation, setShowLevelUpAnimation] = useState(false);
             const [coinAnimations, setCoinAnimations] = useState([]);
             const [aiMessage, setAiMessage] = useState("");
+            const [showLeaderboard, setShowLeaderboard] = useState(false);
+            const [leaderboardData, setLeaderboardData] = useState([]);
+            const [showShop, setShowShop] = useState(false);
+            const [showQuest, setShowQuest] = useState(false);
+            const [carColor, setCarColor] = useState(currentUser.car_color || '#FFFFFF');
             const markersRef = useRef({});
+            const coinSoundRef = useRef(new Audio('https://assets.mixkit.co/active_storage/sfx/2001/2001-preview.mp3'));
+            const levelUpSoundRef = useRef(new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3'));
+
+            const handleShopPurchase = (newTokens, newColor) => {
+                setTokens(newTokens);
+                if (newColor === 'super_star') {
+                    setSuperStars(prev => prev + 1);
+                } else {
+                    setCarColor(newColor);
+                }
+            };
+
+            const handleQuestClaim = (newTokens) => {
+                setTokens(newTokens);
+                setQuestClaimed(true);
+            };
 
             useEffect(() => {
                 if (!mapInstanceRef.current) {
@@ -346,9 +596,19 @@
                                 <div style="font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.8;text-align:center;min-width:120px;">
                                     <div style="color:${color};font-size:12px;margin-bottom:4px;">${name}</div>
                                     <div>is leaving!</div>
-                                    <div style="margin-top:4px;color:#FFD700;">Claim for 10 🪙</div>
+                                    <button id="claim-btn-${spot.id}" style="margin-top:4px;color:#FFD700;background:none;border:none;cursor:pointer;font-family:inherit;font-size:inherit;">Claim for 10 🪙</button>
+                                    ${superStarsRef.current > 0 ? `<br/><button id="lock-btn-${spot.id}" style="margin-top:4px;color:#39FF14;background:none;border:none;cursor:pointer;font-family:inherit;font-size:inherit;">⭐ Lock (30s)</button>` : ''}
                                 </div>
                             `);
+                            marker.on('popupopen', () => {
+                                const lockBtn = document.getElementById(`lock-btn-${spot.id}`);
+                                if (lockBtn) {
+                                    lockBtn.onclick = () => {
+                                        socketRef.current.emit('use_super_star', { spot_id: spot.id, username: currentUser.username });
+                                        mapInstanceRef.current.closePopup();
+                                    };
+                                }
+                            });
                             markersRef.current[spot.id] = marker;
                         }
                     });
@@ -357,6 +617,83 @@
                         if (markersRef.current[data.spot_id] && mapInstanceRef.current) {
                             mapInstanceRef.current.removeLayer(markersRef.current[data.spot_id]);
                             delete markersRef.current[data.spot_id];
+                        }
+                    });
+
+                    socketRef.current.on('spot_locked', (data) => {
+                        const marker = markersRef.current[data.spot_id];
+                        if (marker) {
+                            const isOwner = currentUser.username === data.username;
+                            const newCarHtml = `
+                                <div style="position:relative; width:20px; height:38px;">
+                                    <style>
+                                        @keyframes rainbow { 0%{border-color:red;} 33%{border-color:yellow;} 66%{border-color:green;} 100%{border-color:blue;} }
+                                    </style>
+                                    <span style="
+                                        position:absolute; top:-18px; left:50%; transform:translateX(-50%);
+                                        color:white; font-size:8px; white-space:nowrap;
+                                        font-family:'Press Start 2P',monospace;
+                                        background:rgba(0,0,0,0.75); padding:1px 3px;
+                                        border:1px solid #FFD700; border-radius:2px;
+                                        text-shadow:1px 1px 0 #000;
+                                    ">⭐ LOCKED</span>
+                                    <div style="
+                                        background-color:#FFD700;
+                                        width:20px; height:32px;
+                                        border:3px solid #000;
+                                        border-radius:3px;
+                                        box-shadow:2px 2px 0 #000;
+                                        position:relative; overflow:hidden;
+                                        animation: rainbow 0.5s infinite;
+                                    ">
+                                        <div style="position:absolute;top:4px;left:3px;width:14px;height:7px;background:rgba(180,230,255,0.85);border:1px solid rgba(0,0,0,0.4);border-radius:1px;"></div>
+                                        <div style="position:absolute;bottom:4px;left:3px;width:14px;height:5px;background:rgba(180,230,255,0.6);border:1px solid rgba(0,0,0,0.4);border-radius:1px;"></div>
+                                        <div style="position:absolute;top:6px;left:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                        <div style="position:absolute;bottom:6px;left:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                        <div style="position:absolute;top:6px;right:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                        <div style="position:absolute;bottom:6px;right:-3px;width:4px;height:6px;background:#222;border:1px solid #555;border-radius:1px;"></div>
+                                    </div>
+                                </div>`;
+                            
+                            marker.setIcon(L.divIcon({
+                                className: '',
+                                html: newCarHtml,
+                                iconSize: [20, 38],
+                                iconAnchor: [10, 38],
+                            }));
+                            
+                            if (isOwner) {
+                                marker.setPopupContent(`
+                                    <div style="font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.8;text-align:center;min-width:120px;">
+                                        <div style="color:#FFD700;font-size:12px;margin-bottom:4px;">⭐ LOCKED BY YOU</div>
+                                        <button id="claim-btn-${data.spot_id}" style="margin-top:4px;color:#FFD700;background:none;border:none;cursor:pointer;font-family:inherit;font-size:inherit;">Claim for 10 🪙</button>
+                                    </div>
+                                `);
+                                setSuperStars(prev => Math.max(0, prev - 1));
+                            } else {
+                                marker.setPopupContent(`
+                                    <div style="font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.8;text-align:center;min-width:120px;">
+                                        <div style="color:#FF0000;font-size:12px;margin-bottom:4px;">🔒 LOCKED BY ${data.username}</div>
+                                    </div>
+                                `);
+                            }
+                        }
+                    });
+
+                    socketRef.current.on('user_stats_updated', (data) => {
+                        setTokens(data.tokens);
+                        setXp(data.xp);
+                        setLevel(data.level);
+                        if (data.spots_left_today !== undefined) setSpotsLeftToday(data.spots_left_today);
+                        if (data.quest_claimed !== undefined) setQuestClaimed(data.quest_claimed === 1 || data.quest_claimed === true);
+                        
+                        if (data.leveled_up) {
+                            setShowLevelUpAnimation(true);
+                            levelUpSoundRef.current.currentTime = 0;
+                            levelUpSoundRef.current.play().catch(() => {});
+                            setTimeout(() => {
+                                setShowLevelUpAnimation(false);
+                            }, 2000);
                         }
                     });
                 }
@@ -383,15 +720,38 @@
                 }
             };
 
+            const fetchLeaderboard = async () => {
+                try {
+                    const response = await fetch('http://localhost:5001/api/leaderboard');
+                    const data = await response.json();
+                    setLeaderboardData(data);
+                    setShowLeaderboard(true);
+                } catch (e) {
+                    setLeaderboardData([]);
+                    setShowLeaderboard(true);
+                }
+            };
+
             const handleLeaveSpot = () => {
                 if (socketRef.current && mapInstanceRef.current) {
                     const center = mapInstanceRef.current.getCenter();
                     const lat = center.lat + (Math.random() - 0.5) * 0.01;
                     const lng = center.lng + (Math.random() - 0.5) * 0.01;
                     
-                    socketRef.current.emit('leave_spot', { coords: { lat, lng } });
+                    const payload = {
+                        id: Date.now(),
+                        driver_name: currentUser.username,
+                        driver_color: carColor || '#FFFFFF',
+                        coords: { lat, lng }
+                    };
+                    
+                    socketRef.current.emit('leave_spot', payload);
                     
                     setTokens(prev => prev + 10);
+
+                    // Play retro coin sound
+                    coinSoundRef.current.currentTime = 0;
+                    coinSoundRef.current.play().catch(() => {});
                     
                     const animId = Date.now();
                     setCoinAnimations(prev => [...prev, animId]);
@@ -412,16 +772,69 @@
 
                     {/* HUD Overlay */}
                     <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4">
-                        {/* Top HUD (Tokens & Player Name) */}
+                        {/* Top HUD (Player Name + High Scores | Tokens) */}
                         <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-3 pointer-events-auto bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
-                                <span className="text-2xl drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">🍄</span>
-                                <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">{currentUser.username}</span>
+                            <div className="flex flex-col gap-2">
+                                <div className="flex items-center gap-3 pointer-events-auto bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
+                                    <span className="text-2xl drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">🍄</span>
+                                    <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">{currentUser.username}</span>
+                                </div>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={fetchLeaderboard}
+                                        className="btn-8bit text-[0.6rem] py-2 px-3 border-2 pixel-corners pointer-events-auto bg-yellow-500 border-yellow-700 text-black shadow-[3px_3px_0_0_rgba(0,0,0,1)]"
+                                    >
+                                        🏆 High Scores
+                                    </button>
+                                    <button
+                                        onClick={onLogout}
+                                        className="btn-8bit text-[0.6rem] py-2 px-3 border-2 pixel-corners pointer-events-auto bg-red-600 border-red-900 text-white shadow-[3px_3px_0_0_rgba(0,0,0,1)]"
+                                    >
+                                        🚪 Logout
+                                    </button>
+                                </div>
                             </div>
                             
-                            <div className="flex items-center gap-2 pointer-events-auto bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
-                                <span className="text-2xl animate-bounce inline-block drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]">🪙</span>
-                                <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">x{tokens}</span>
+                            {/* XP Progress Bar */}
+                            <div className="flex flex-col justify-center w-32 md:w-48 bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners pointer-events-auto shadow-[4px_4px_0_0_rgba(0,0,0,1)] mt-2">
+                                <span className="text-yellow-400 text-[0.65rem] md:text-xs mb-1 drop-shadow-[1px_1px_0_rgba(0,0,0,1)] truncate">LVL {level} Driver</span>
+                                <div className="w-full bg-black border-2 border-slate-600 h-3 relative overflow-hidden">
+                                    <div 
+                                        className="bg-green-500 h-full transition-all duration-500 ease-out" 
+                                        style={{ width: `${Math.min(100, (xp / (level * 100)) * 100)}%` }}
+                                    ></div>
+                                </div>
+                                <span className="text-slate-400 text-[0.5rem] mt-1 text-right">{xp} / {level * 100} XP</span>
+                            </div>
+                            
+                            <div className="flex flex-col items-end gap-2 mt-2">
+                                {/* Car color swatch */}
+                                <div
+                                    title="Your car color"
+                                    style={{ backgroundColor: carColor, width: '18px', height: '28px', border: '2px solid #fff', borderRadius: '3px', boxShadow: '2px 2px 0 #000' }}
+                                ></div>
+                                <div className="flex items-center gap-2 bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
+                                    <span className="text-2xl inline-block drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]">⭐</span>
+                                    <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">x{superStars}</span>
+                                </div>
+                                <div className="flex items-center gap-2 bg-slate-900/80 p-2 border-4 border-slate-800 rounded pixel-corners">
+                                    <span className="text-2xl animate-bounce inline-block drop-shadow-[0_0_10px_rgba(250,204,21,0.6)]">🪙</span>
+                                    <span className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">x{tokens}</span>
+                                </div>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setShowShop(true)}
+                                        className="btn-8bit text-[0.6rem] py-2 px-3 border-2 pixel-corners pointer-events-auto bg-green-600 border-green-900 text-white shadow-[3px_3px_0_0_rgba(0,0,0,1)]"
+                                    >
+                                        🛒 Shop
+                                    </button>
+                                    <button
+                                        onClick={() => setShowQuest(true)}
+                                        className="btn-8bit text-[0.6rem] py-2 px-3 border-2 pixel-corners pointer-events-auto bg-blue-600 border-blue-900 text-white shadow-[3px_3px_0_0_rgba(0,0,0,1)]"
+                                    >
+                                        📜 Quests
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -461,6 +874,45 @@
                             </div>
                         )}
                     </div>
+
+                    {/* Leaderboard Modal */}
+                    {showLeaderboard && (
+                        <LeaderboardModal
+                            data={leaderboardData}
+                            onClose={() => setShowLeaderboard(false)}
+                        />
+                    )}
+
+                    {/* Shop Modal */}
+                    {showShop && (
+                        <ShopModal
+                            username={currentUser.username}
+                            tokens={tokens}
+                            currentColor={carColor}
+                            onClose={() => setShowShop(false)}
+                            onPurchase={handleShopPurchase}
+                        />
+                    )}
+
+                    {/* Quest Modal */}
+                    {showQuest && (
+                        <QuestModal
+                            spotsLeft={spotsLeftToday}
+                            questClaimed={questClaimed}
+                            username={currentUser.username}
+                            onClose={() => setShowQuest(false)}
+                            onClaim={handleQuestClaim}
+                        />
+                    )}
+
+                    {/* Level Up Animation Overlay */}
+                    {showLevelUpAnimation && (
+                        <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none bg-black/40">
+                            <div className="text-5xl md:text-7xl text-yellow-300 font-bold font-mono text-center drop-shadow-[6px_6px_0_#FF0000] animate-[bounce_0.5s_infinite]">
+                                LEVEL UP! 🍄
+                            </div>
+                        </div>
+                    )}
                 </div>
             );
         }
@@ -469,7 +921,7 @@
             const [currentUser, setCurrentUser] = useState(null);
 
             return currentUser ? (
-                <MapDashboard currentUser={currentUser} />
+                <MapDashboard currentUser={currentUser} onLogout={() => setCurrentUser(null)} />
             ) : (
                 <LandingPage onLoginSuccess={setCurrentUser} />
             );
