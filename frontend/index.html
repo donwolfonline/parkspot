@@ -67,6 +67,49 @@
             background: #1a1a1a; 
             font-family: monospace; 
         }
+        @keyframes ping-slow {
+            75%, 100% { transform: scale(1.5); opacity: 0; }
+        }
+        
+        @keyframes slide-in-right {
+            0% { transform: translateX(100%); opacity: 0; }
+            100% { transform: translateX(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slide-in-right 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.5); opacity: 1; }
+            100% { transform: scale(2.5); opacity: 0; }
+        }
+        .user-marker-pulse {
+            position: absolute;
+            width: 24px; height: 24px;
+            background: rgba(66, 133, 244, 0.4);
+            border-radius: 50%;
+            animation: pulse-ring 1.5s ease-out infinite;
+        }
+        .user-marker-dot {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 14px; height: 14px;
+            background: #4285F4;
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 8px rgba(66, 133, 244, 0.8);
+        }
+        .parking-icon {
+            display: flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px;
+            border-radius: 4px;
+            border: 2px solid #000;
+            font-size: 14px; font-weight: bold;
+            font-family: 'Press Start 2P', monospace;
+            box-shadow: 2px 2px 0 #000;
+            color: #fff;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.6);
+        }
     </style>
 
     <!-- React & ReactDOM Standalone -->
@@ -289,7 +332,7 @@
             { name: 'Super Star ⭐',  color: 'super_star', price: 100 },
         ];
 
-        function ShopModal({ username, tokens, currentColor, onClose, onPurchase }) {
+        function ShopModal({ username, tokens, currentColor, onClose, onPurchase, triggerNotification }) {
             const [feedback, setFeedback] = useState('');
             const [buying, setBuying] = useState(null);
 
@@ -306,10 +349,11 @@
                     if (data.success) {
                         new Audio('https://assets.mixkit.co/active_storage/sfx/2004/2004-preview.mp3').play().catch(() => {});
                         onPurchase(data.new_tokens, data.new_color);
+                        triggerNotification('reward', `✅ ${item.name} unlocked!`);
                         setFeedback(`✅ ${item.name} unlocked!`);
                         setTimeout(() => onClose(), 1500); // Close after a brief moment
                     } else {
-                        alert("Not enough coins!");
+                        triggerNotification('error', "Not enough coins!");
                         setFeedback(`❌ ${data.message}`);
                     }
                 } catch (e) {
@@ -404,9 +448,8 @@
             );
         }
 
-        function QuestModal({ spotsLeft, questClaimed, username, onClose, onClaim }) {
+        function QuestModal({ spotsLeft, questClaimed, username, onClose, onClaim, triggerNotification }) {
             const [claiming, setClaiming] = React.useState(false);
-            const [rewardMessage, setRewardMessage] = React.useState("");
 
             const handleClaim = async () => {
                 setClaiming(true);
@@ -419,18 +462,13 @@
                     const data = await response.json();
                     if (data.success) {
                         onClaim(data.new_tokens);
-                        setRewardMessage("You found 50 🪙 in the Mystery Box!");
-                        setTimeout(() => {
-                            setRewardMessage("");
-                            onClose();
-                        }, 3000);
+                        triggerNotification('reward', "You found 50 🪙 in the Mystery Box!");
+                        onClose();
                     } else {
-                        setRewardMessage(data.message);
-                        setTimeout(() => setRewardMessage(""), 3000);
+                        triggerNotification('error', data.message);
                     }
                 } catch (e) {
-                    setRewardMessage("Error claiming quest!");
-                    setTimeout(() => setRewardMessage(""), 3000);
+                    triggerNotification('error', "Error claiming quest!");
                 }
                 setClaiming(false);
             };
@@ -438,12 +476,6 @@
             return (
                 <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
                     <div className="bg-black border-4 border-white p-6 max-w-sm w-full pixel-corners relative overflow-hidden">
-                        {rewardMessage && (
-                            <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center z-20 p-4 text-center animate-[bounce_0.5s_infinite]">
-                                <span className="text-5xl mb-4 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)]">🎁</span>
-                                <p className="text-yellow-400 font-bold drop-shadow-[2px_2px_0_rgba(0,0,0,1)] text-lg leading-loose">{rewardMessage}</p>
-                            </div>
-                        )}
                         <div className="flex justify-between items-center mb-6 border-b-2 border-white pb-2 relative z-10">
                             <h2 className="text-xl text-yellow-400 drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">DAILY QUESTS 🍄</h2>
                             <button onClick={onClose} className="text-white hover:text-red-500 text-xl">✖</button>
@@ -485,9 +517,24 @@
         }
 
         function MapDashboard({ currentUser, onLogout }) {
+            const [notifications, setNotifications] = useState([]);
+            
+            const triggerNotification = (type, message) => {
+                const id = Date.now() + Math.random();
+                setNotifications(prev => [...prev, { id, type, message }]);
+                setTimeout(() => {
+                    setNotifications(prev => prev.filter(n => n.id !== id));
+                }, 4000);
+            };
+
+            useEffect(() => {
+                triggerNotification('success', `Logged in successfully! Welcome ${currentUser.username}`);
+            }, []);
+
             const mapRef = useRef(null);
             const mapInstanceRef = useRef(null);
             const socketRef = useRef(null);
+            const [userLocation, setUserLocation] = useState(null);
             const [tokens, setTokens] = useState(currentUser.tokens);
             const [xp, setXp] = useState(currentUser.xp || 0);
             const [level, setLevel] = useState(currentUser.level || 1);
@@ -507,6 +554,9 @@
             const [showQuest, setShowQuest] = useState(false);
             const [carColor, setCarColor] = useState(currentUser.car_color || '#FFFFFF');
             const markersRef = useRef({});
+            const realParkingMarkersRef = useRef({});
+            const lastFetchCenterRef = useRef(null);
+            const userMarkerRef = useRef(null);
             const coinSoundRef = useRef(new Audio('https://assets.mixkit.co/active_storage/sfx/2001/2001-preview.mp3'));
             const levelUpSoundRef = useRef(new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3'));
 
@@ -524,10 +574,84 @@
                 setQuestClaimed(true);
             };
 
+            const fetchRealParking = async (lat, lng) => {
+                try {
+                    const resp = await fetch(`http://localhost:5001/api/parking/real?lat=${lat}&lng=${lng}&radius=800`);
+                    const data = await resp.json();
+                    if (!Array.isArray(data)) return;
+                    
+                    // Clear old parking markers
+                    Object.values(realParkingMarkersRef.current).forEach(m => {
+                        if (mapInstanceRef.current) mapInstanceRef.current.removeLayer(m);
+                    });
+                    realParkingMarkersRef.current = {};
+                    
+                    data.forEach(spot => {
+                        const pct = spot.occupancy_pct;
+                        let bgColor, statusText;
+                        if (pct < 50) { bgColor = '#22c55e'; statusText = 'Likely Available'; }
+                        else if (pct < 80) { bgColor = '#eab308'; statusText = 'Getting Busy'; }
+                        else { bgColor = '#ef4444'; statusText = 'Likely Full'; }
+                        
+                        const icon = L.divIcon({
+                            className: '',
+                            html: `<div class="parking-icon" style="background:${bgColor};">P</div>`,
+                            iconSize: [28, 28],
+                            iconAnchor: [14, 14],
+                        });
+                        
+                        const capText = spot.capacity ? `${spot.capacity} spots` : 'Unknown capacity';
+                        const occText = spot.occupied !== null ? `~${spot.occupied}/${spot.capacity} occupied` : `~${pct}% full`;
+                        
+                        const marker = L.marker([spot.lat, spot.lng], { icon })
+                            .addTo(mapInstanceRef.current);
+                        
+                        marker.bindPopup(`
+                            <div style="font-family:'Press Start 2P',monospace;font-size:9px;line-height:2;text-align:center;min-width:160px;">
+                                <div style="color:${bgColor};font-size:11px;margin-bottom:4px;">${spot.name}</div>
+                                <div style="color:#aaa;">${spot.type} | ${spot.access}</div>
+                                <div style="color:#aaa;">${capText}</div>
+                                <div style="color:${bgColor};font-weight:bold;margin:4px 0;">${statusText} (${pct}%)</div>
+                                <div style="color:#aaa;">${occText}</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;">
+                                    <button id="report-avail-${spot.osm_id}" style="color:#22c55e;background:none;border:1px solid #22c55e;cursor:pointer;font-family:inherit;font-size:8px;padding:3px 6px;">🟢 Available</button>
+                                    <button id="report-full-${spot.osm_id}" style="color:#ef4444;background:none;border:1px solid #ef4444;cursor:pointer;font-family:inherit;font-size:8px;padding:3px 6px;">🔴 Full</button>
+                                </div>
+                                <div style="color:#666;font-size:7px;margin-top:4px;">Report = +5 XP</div>
+                            </div>
+                        `);
+                        
+                        marker.on('popupopen', () => {
+                            const availBtn = document.getElementById(`report-avail-${spot.osm_id}`);
+                            const fullBtn = document.getElementById(`report-full-${spot.osm_id}`);
+                            const reportStatus = async (status) => {
+                                try {
+                                    await fetch('http://localhost:5001/api/parking/report', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ username: currentUser.username, osm_id: spot.osm_id, status })
+                                    });
+                                    mapInstanceRef.current.closePopup();
+                                } catch(e) { console.error(e); }
+                            };
+                            if (availBtn) availBtn.onclick = () => reportStatus('available');
+                            if (fullBtn) fullBtn.onclick = () => reportStatus('full');
+                        });
+                        
+                        realParkingMarkersRef.current[spot.osm_id] = marker;
+                    });
+                    
+                    lastFetchCenterRef.current = { lat, lng };
+                } catch(e) {
+                    console.error('Failed to fetch real parking:', e);
+                }
+            };
+
             useEffect(() => {
                 if (!mapInstanceRef.current) {
-                    // Initialize Leaflet map
-                    mapInstanceRef.current = L.map(mapRef.current, { zoomControl: false }).setView([51.505, -0.09], 13);
+                    // Initialize Leaflet map with default center
+                    const defaultLat = 51.505, defaultLng = -0.09;
+                    mapInstanceRef.current = L.map(mapRef.current, { zoomControl: false }).setView([defaultLat, defaultLng], 15);
                     L.control.zoom({ position: 'bottomright' }).addTo(mapInstanceRef.current);
                     
                     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
@@ -538,11 +662,68 @@
 
                     // Force Leaflet to recalculate the full-screen dimensions properly
                     setTimeout(() => { mapInstanceRef.current.invalidateSize(); }, 200);
+                    
+                    // Geolocate user
+                    if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                            (pos) => {
+                                const { latitude, longitude } = pos.coords;
+                                setUserLocation([latitude, longitude]);
+                                mapInstanceRef.current.setView([latitude, longitude], 16);
+                                
+                                // Add pulsing "You Are Here" marker
+                                const userIcon = L.divIcon({
+                                    className: '',
+                                    html: `<div style="position:relative;width:24px;height:24px;"><div class="user-marker-pulse"></div><div class="user-marker-dot"></div></div>`,
+                                    iconSize: [24, 24],
+                                    iconAnchor: [12, 12],
+                                });
+                                userMarkerRef.current = L.marker([latitude, longitude], { icon: userIcon, zIndexOffset: 1000 })
+                                    .addTo(mapInstanceRef.current)
+                                    .bindPopup('<div style="font-family:\'Press Start 2P\',monospace;font-size:10px;text-align:center;">📍 You Are Here</div>');
+                                
+                                // Fetch real parking near user
+                                fetchRealParking(latitude, longitude);
+                            },
+                            () => {
+                                // Geolocation denied — use default and fetch
+                                fetchRealParking(defaultLat, defaultLng);
+                            },
+                            { enableHighAccuracy: true, timeout: 10000 }
+                        );
+                    } else {
+                        fetchRealParking(defaultLat, defaultLng);
+                    }
+                    
+                    // Re-fetch parking when user drags map significantly
+                    mapInstanceRef.current.on('moveend', () => {
+                        if (!lastFetchCenterRef.current) return;
+                        const center = mapInstanceRef.current.getCenter();
+                        const prev = lastFetchCenterRef.current;
+                        // Simple distance check (~200m threshold)
+                        const dLat = Math.abs(center.lat - prev.lat) * 111320;
+                        const dLng = Math.abs(center.lng - prev.lng) * 111320 * Math.cos(center.lat * Math.PI / 180);
+                        if (Math.sqrt(dLat*dLat + dLng*dLng) > 200) {
+                            fetchRealParking(center.lat, center.lng);
+                        }
+                    });
 
                     // Initialize Socket.IO
                     socketRef.current = io('http://localhost:5001');
-                    socketRef.current.on('connect', () => {
-                        console.log('Connected to server');
+                    socketRef.current.on('xp_updated', (data) => {
+                        setXp(data.xp);
+                        setLevel(data.level);
+                        setTokens(data.tokens);
+                    });
+
+                    socketRef.current.on('level_up', (data) => {
+                        triggerNotification('reward', `LEVEL UP! You reached Level ${data.level}!`);
+                        setShowLevelUpAnimation(true);
+                        setTimeout(() => setShowLevelUpAnimation(false), 3000);
+                    });
+                    
+                    socketRef.current.on('incoming_departure_alert', (data) => {
+                        triggerNotification('p2p', `${data.username} is leaving a spot in 2 minutes! 🏎️💨`);
                     });
 
                     socketRef.current.on('new_spot_available', (spot) => {
@@ -712,7 +893,13 @@
 
             const handleAskAI = async () => {
                 try {
-                    const response = await fetch('http://localhost:5001/api/ai-routing');
+                    let lat = 51.505, lng = -0.09;
+                    if (mapInstanceRef.current) {
+                        const center = mapInstanceRef.current.getCenter();
+                        lat = center.lat;
+                        lng = center.lng;
+                    }
+                    const response = await fetch(`http://localhost:5001/api/ai-routing?lat=${lat}&lng=${lng}`);
                     const data = await response.json();
                     setAiMessage(data.message);
                 } catch (e) {
@@ -734,9 +921,16 @@
 
             const handleLeaveSpot = () => {
                 if (socketRef.current && mapInstanceRef.current) {
-                    const center = mapInstanceRef.current.getCenter();
-                    const lat = center.lat + (Math.random() - 0.5) * 0.01;
-                    const lng = center.lng + (Math.random() - 0.5) * 0.01;
+                    let lat, lng;
+                    if (userMarkerRef.current) {
+                        const pos = userMarkerRef.current.getLatLng();
+                        lat = pos.lat;
+                        lng = pos.lng;
+                    } else {
+                        const center = mapInstanceRef.current.getCenter();
+                        lat = center.lat;
+                        lng = center.lng;
+                    }
                     
                     const payload = {
                         id: Date.now(),
@@ -761,8 +955,34 @@
                 }
             };
 
+            const handleIntentToLeave = () => {
+                if (userLocation && socketRef.current) {
+                    socketRef.current.emit('intent_to_leave', {
+                        username: currentUser.username,
+                        lat: userLocation[0],
+                        lng: userLocation[1],
+                        car_color: carColor,
+                        minutes: 2
+                    });
+                    triggerNotification('success', "Notified nearby drivers!");
+                }
+            };
+
             return (
                 <div className="relative w-full h-screen overflow-hidden bg-black font-mono text-white">
+                    {/* Notifications Container */}
+                    <div className="absolute top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none">
+                        {notifications.map(n => (
+                            <div key={n.id} className="toast-enter bg-black border-4 border-white pixel-corners p-3 text-white text-xs md:text-sm shadow-[4px_4px_0_0_#000000] w-64 pointer-events-auto">
+                                {n.type === 'reward' && <span className="text-yellow-400 mr-2">⭐</span>}
+                                {n.type === 'p2p' && <span className="text-blue-400 mr-2">⚠️</span>}
+                                {n.type === 'error' && <span className="text-red-400 mr-2">✖</span>}
+                                {n.type === 'success' && <span className="text-green-400 mr-2">✅</span>}
+                                {n.message}
+                            </div>
+                        ))}
+                    </div>
+
                     {/* Full-screen Map Background */}
                     <div 
                         id="map-container" 
@@ -853,6 +1073,12 @@
                                     Ask AI Guide 🍄
                                 </button>
                                 <button 
+                                    onClick={handleIntentToLeave}
+                                    className="btn-8bit text-xs py-3 px-6 border-2 pixel-corners pointer-events-auto shadow-xl bg-amber-600 border-amber-900"
+                                >
+                                    ⚠️ Leaving in 2 Mins
+                                </button>
+                                <button 
                                     onClick={handleLeaveSpot}
                                     className="btn-8bit text-xs py-3 px-6 border-2 pixel-corners pointer-events-auto shadow-xl"
                                 >
@@ -873,6 +1099,33 @@
                                 <p className="text-sm md:text-base text-white leading-[1.8] drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">{aiMessage}</p>
                             </div>
                         )}
+                        
+                        {/* Map Legend */}
+                        <div className="absolute bottom-4 left-4 bg-slate-900/90 border-2 border-slate-700 p-3 rounded pixel-corners pointer-events-auto z-20" style={{maxWidth:'160px'}}>
+                            <div className="text-[0.55rem] text-yellow-400 mb-2 drop-shadow-[1px_1px_0_rgba(0,0,0,1)]">MAP LEGEND</div>
+                            <div className="flex items-center gap-2 mb-1">
+                                <div className="parking-icon" style={{background:'#22c55e',width:'16px',height:'16px',fontSize:'8px',minWidth:'16px'}}>P</div>
+                                <span className="text-[0.5rem] text-green-400">Available</span>
+                            </div>
+                            <div className="flex items-center gap-2 mb-1">
+                                <div className="parking-icon" style={{background:'#eab308',width:'16px',height:'16px',fontSize:'8px',minWidth:'16px'}}>P</div>
+                                <span className="text-[0.5rem] text-yellow-400">Busy</span>
+                            </div>
+                            <div className="flex items-center gap-2 mb-1">
+                                <div className="parking-icon" style={{background:'#ef4444',width:'16px',height:'16px',fontSize:'8px',minWidth:'16px'}}>P</div>
+                                <span className="text-[0.5rem] text-red-400">Full</span>
+                            </div>
+                            <div className="flex items-center gap-2 mb-1">
+                                <div style={{width:'16px',height:'16px',display:'flex',alignItems:'center',justifyContent:'center'}}>
+                                    <div style={{width:'10px',height:'10px',background:'#4285F4',borderRadius:'50%',border:'2px solid #fff'}}></div>
+                                </div>
+                                <span className="text-[0.5rem] text-blue-400">You</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <div style={{width:'16px',height:'16px',background:'#fff',border:'2px solid #000',borderRadius:'2px'}}></div>
+                                <span className="text-[0.5rem] text-slate-400">User Spot</span>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Leaderboard Modal */}
@@ -890,6 +1143,7 @@
                             tokens={tokens}
                             currentColor={carColor}
                             onClose={() => setShowShop(false)}
+                            triggerNotification={triggerNotification}
                             onPurchase={handleShopPurchase}
                         />
                     )}
@@ -901,6 +1155,7 @@
                             questClaimed={questClaimed}
                             username={currentUser.username}
                             onClose={() => setShowQuest(false)}
+                            triggerNotification={triggerNotification}
                             onClaim={handleQuestClaim}
                         />
                     )}
@@ -918,12 +1173,25 @@
         }
 
         function App() {
-            const [currentUser, setCurrentUser] = useState(null);
+            const [currentUser, setCurrentUser] = useState(() => {
+                const saved = localStorage.getItem('parkspot_user');
+                return saved ? JSON.parse(saved) : null;
+            });
+
+            const handleLogin = (user) => {
+                localStorage.setItem('parkspot_user', JSON.stringify(user));
+                setCurrentUser(user);
+            };
+
+            const handleLogout = () => {
+                localStorage.removeItem('parkspot_user');
+                setCurrentUser(null);
+            };
 
             return currentUser ? (
-                <MapDashboard currentUser={currentUser} onLogout={() => setCurrentUser(null)} />
+                <MapDashboard currentUser={currentUser} onLogout={handleLogout} />
             ) : (
-                <LandingPage onLoginSuccess={setCurrentUser} />
+                <LandingPage onLoginSuccess={handleLogin} />
             );
         }
 

@@ -38,21 +38,20 @@ def on_spot_claimed(data):
 
 def start_simulation():
     try:
-        # Our backend runs on 5001, overriding the prompt's 5000 to ensure it works
         sio.connect('http://localhost:5001')
     except Exception as e:
         print(f"Failed to connect to server: {e}")
         return
 
-    # Base coordinates for downtown SF (matches frontend app.js)
-    base_lat = 37.7749
-    base_lng = -122.4194
+    # Base coordinates for London (matches frontend fallback)
+    base_lat = 51.505
+    base_lng = -0.09
 
-    print("Starting City Simulator... 🚗")
+    print("Starting City Simulator (London)... 🚗")
     
     while True:
-        # Trigger every 2 to 5 seconds randomly
-        time.sleep(random.uniform(2.0, 5.0))
+        # Trigger every 5 to 10 seconds (reduced frequency since real data supplements it)
+        time.sleep(random.uniform(5.0, 10.0))
         
         # 70% chance to leave a spot (generate new spot)
         # 30% chance to claim a spot (if any exist)
